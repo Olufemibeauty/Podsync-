@@ -1,0 +1,895 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isPodMember(podId) {
+      return request.auth != null && exists(/databases/$(database)/documents/pods/$(podId)/members/$(request.auth.uid));
+    }
+
+    // ---------------------------------------------------------
+    // Users Collection & Subcollections (Sibling Match Blocks)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      function isValidUserProfile(data, uid) {
+        return data.keys().hasAll([
+            'uid', 'displayName', 'ringPalette', 'podId', 'xp', 'level',
+            'currentStreak', 'bestStreak', 'totalDays', 'unlockedBadges', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'uid', 'displayName', 'ringPalette', 'podId', 'xp', 'level',
+            'currentStreak', 'bestStreak', 'totalDays', 'unlockedBadges',
+            'streakFreezes', 'frozenDateKeys', 'createdAt', 'updatedAt'
+          ])
+          && data.uid == uid
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+          && data.ringPalette in ['emerald-cyan', 'emerald-berry', 'cobalt-amber', 'violet-coral']
+          && data.podId is string && data.podId.size() <= 32 && data.podId.matches('^[a-zA-Z0-9_\\-]*$')
+          && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+          && data.level is number && data.level >= 1 && data.level <= 999
+          && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000
+          && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000
+          && data.totalDays is number && data.totalDays >= 0 && data.totalDays <= 10000
+          && data.unlockedBadges is list && data.unlockedBadges.size() <= 20
+          && (data.unlockedBadges.size() == 0 || (data.unlockedBadges[0] is string && data.unlockedBadges[0].size() <= 40))
+          && (!('streakFreezes' in data) || (data.streakFreezes is number && data.streakFreezes >= 0 && data.streakFreezes <= 5))
+          && (!('frozenDateKeys' in data) || (
+            data.frozenDateKeys is list
+            && data.frozenDateKeys.size() <= 30
+            && (data.frozenDateKeys.size() == 0 || isValidDateKey(data.frozenDateKeys[0]))
+          ))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if (request.auth != null && request.auth.uid == userId)
+        || (isValidId(userId) && resource != null && resource.data.podId != '' && isPodMember(resource.data.podId));
+      allow list: if false;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.uid == userId
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'ringPalette', 'updatedAt'])
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['podId', 'updatedAt'])
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'xp', 'level', 'currentStreak', 'bestStreak', 'totalDays', 'unlockedBadges',
+                'streakFreezes', 'frozenDateKeys', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/private/{docId} {
+      function isValidUserPrivateInfo(data, uid) {
+        return data.keys().hasAll(['uid', 'email', 'notificationsEnabled', 'reminderTime', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly([
+            'uid', 'email', 'notificationsEnabled', 'reminderTime',
+            'lockedDistractions', 'strictLockEnabled',
+            'lockScheduleEnabled', 'lockWindowStart', 'lockWindowEnd',
+            'brainDumpItems',
+            'planTier', 'billingCycle', 'proTrialEndsAtMs',
+            'createdAt', 'updatedAt'
+          ])
+          && data.uid == uid
+          && data.email is string && data.email.size() <= 160
+          && data.notificationsEnabled is bool
+          && data.reminderTime is string && data.reminderTime.size() == 5 && data.reminderTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+          && (!('lockedDistractions' in data) || (
+            data.lockedDistractions is list
+            && data.lockedDistractions.size() <= 20
+            && (data.lockedDistractions.size() == 0 || (data.lockedDistractions[0] is string && data.lockedDistractions[0].size() <= 120))
+          ))
+          && (!('strictLockEnabled' in data) || data.strictLockEnabled is bool)
+          && (!('lockScheduleEnabled' in data) || data.lockScheduleEnabled is bool)
+          && (!('lockWindowStart' in data) || (data.lockWindowStart is string && data.lockWindowStart.size() == 5 && data.lockWindowStart.matches('^[0-2][0-9]:[0-5][0-9]$')))
+          && (!('lockWindowEnd' in data) || (data.lockWindowEnd is string && data.lockWindowEnd.size() == 5 && data.lockWindowEnd.matches('^[0-2][0-9]:[0-5][0-9]$')))
+          && (!('brainDumpItems' in data) || (
+            data.brainDumpItems is list
+            && data.brainDumpItems.size() <= 15
+            && (data.brainDumpItems.size() == 0 || (data.brainDumpItems[0] is string && data.brainDumpItems[0].size() >= 1 && data.brainDumpItems[0].size() <= 120))
+          ))
+          && (!('planTier' in data) || data.planTier in ['free', 'pro'])
+          && (!('billingCycle' in data) || data.billingCycle in ['monthly', 'annual'])
+          && (!('proTrialEndsAtMs' in data) || (data.proTrialEndsAtMs is number && data.proTrialEndsAtMs >= 0))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(docId) && request.auth != null && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && docId == 'info' && request.auth.uid == userId
+        && isValidUserPrivateInfo(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'email', 'notificationsEnabled', 'reminderTime',
+              'lockedDistractions', 'strictLockEnabled',
+              'lockScheduleEnabled', 'lockWindowStart', 'lockWindowEnd',
+              'brainDumpItems',
+              'planTier', 'billingCycle', 'proTrialEndsAtMs',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/habits/{habitId} {
+      function isValidHabitGoal(data, uid) {
+        return data.keys().hasAll([
+            'ownerId', 'title', 'icon', 'vizType', 'unit', 'target', 'step', 'sortOrder', 'archived', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'ownerId', 'title', 'icon', 'vizType', 'unit', 'target', 'step',
+            'durationDays', 'startDateKey', 'deadlineDateKey', 'dailyDeadlineTime', 'isImportant', 'subtasks',
+            'stackAfterHabitId', 'timeOfDay', 'restDays', 'category',
+            'sortOrder', 'archived', 'createdAt', 'updatedAt'
+          ])
+          && data.ownerId == uid
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 48
+          && data.icon in [
+            'moon', 'footprints', 'leaf', 'book', 'droplet', 'dumbbell', 'heart', 'sun',
+            'zap', 'target', 'star', 'clock', 'shield'
+          ]
+          && data.vizType in ['segments', 'donut', 'dots', 'bars']
+          && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16
+          && data.target is number && data.target > 0 && data.target <= 1000000
+          && data.step is number && data.step > 0 && data.step <= 100000
+          && (!('durationDays' in data) || (data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 365))
+          && (!('startDateKey' in data) || isValidDateKey(data.startDateKey))
+          && (!('deadlineDateKey' in data) || isValidDateKey(data.deadlineDateKey))
+          && (!('dailyDeadlineTime' in data) || (data.dailyDeadlineTime is string && data.dailyDeadlineTime.size() == 5 && data.dailyDeadlineTime.matches('^[0-2][0-9]:[0-5][0-9]$')))
+          && (!('isImportant' in data) || data.isImportant is bool)
+          && (!('subtasks' in data) || (
+            data.subtasks is list
+            && data.subtasks.size() <= 10
+            && (data.subtasks.size() == 0 || (data.subtasks[0] is string && data.subtasks[0].size() >= 1 && data.subtasks[0].size() <= 60))
+          ))
+          && (!('stackAfterHabitId' in data) || (data.stackAfterHabitId is string && data.stackAfterHabitId.size() <= 128 && data.stackAfterHabitId.matches('^[a-zA-Z0-9_\\-]*$')))
+          && (!('timeOfDay' in data) || data.timeOfDay in ['morning', 'afternoon', 'evening', 'anytime'])
+          && (!('restDays' in data) || (
+            data.restDays is list
+            && data.restDays.size() <= 7
+            && (data.restDays.size() == 0 || (data.restDays[0] is number && data.restDays[0] >= 0 && data.restDays[0] <= 6))
+          ))
+          && (!('category' in data) || (data.category is string && data.category.size() >= 1 && data.category.size() <= 32))
+          && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100
+          && data.archived is bool
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(habitId) && request.auth != null && request.auth.uid == userId;
+      allow list: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(habitId) && request.auth.uid == userId
+        && isValidHabitGoal(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'title', 'icon', 'vizType', 'unit', 'target', 'step',
+              'durationDays', 'startDateKey', 'deadlineDateKey', 'dailyDeadlineTime', 'isImportant', 'subtasks',
+              'stackAfterHabitId', 'timeOfDay', 'restDays', 'category',
+              'sortOrder', 'archived', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(habitId) && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/logs/{dateKey} {
+      function isValidDailyLog(data, uid, dKey) {
+        return data.keys().hasAll([
+            'ownerId', 'dateKey', 'entries', 'completedCount', 'totalGoals', 'percent', 'xpEarned', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'ownerId', 'dateKey', 'entries', 'completedCount', 'totalGoals', 'percent', 'xpEarned',
+            'subtaskChecks', 'focusMinutes', 'note', 'blockerTags',
+            'urgeResistedCount', 'lowBatteryMode', 'topThreeIds', 'dailyQuestClaimed', 'activityHours',
+            'createdAt', 'updatedAt'
+          ])
+          && data.ownerId == uid
+          && data.dateKey == dKey
+          && data.entries is map && data.entries.size() <= 30
+          && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 100
+          && data.totalGoals is number && data.totalGoals >= 0 && data.totalGoals <= 100
+          && data.percent is number && data.percent >= 0 && data.percent <= 100
+          && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 10000
+          && (!('subtaskChecks' in data) || (
+            data.subtaskChecks is list
+            && data.subtaskChecks.size() <= 100
+            && (data.subtaskChecks.size() == 0 || (data.subtaskChecks[0] is string && data.subtaskChecks[0].size() >= 1 && data.subtaskChecks[0].size() <= 80))
+          ))
+          && (!('focusMinutes' in data) || (data.focusMinutes is number && data.focusMinutes >= 0 && data.focusMinutes <= 1440))
+          && (!('note' in data) || (data.note is string && data.note.size() <= 240))
+          && (!('blockerTags' in data) || (
+            data.blockerTags is list
+            && data.blockerTags.size() <= 5
+            && (data.blockerTags.size() == 0 || (data.blockerTags[0] is string && data.blockerTags[0].size() >= 1 && data.blockerTags[0].size() <= 32))
+          ))
+          && (!('urgeResistedCount' in data) || (data.urgeResistedCount is number && data.urgeResistedCount >= 0 && data.urgeResistedCount <= 500))
+          && (!('lowBatteryMode' in data) || data.lowBatteryMode is bool)
+          && (!('topThreeIds' in data) || (
+            data.topThreeIds is list
+            && data.topThreeIds.size() <= 3
+            && (data.topThreeIds.size() == 0 || isValidId(data.topThreeIds[0]))
+          ))
+          && (!('dailyQuestClaimed' in data) || data.dailyQuestClaimed is bool)
+          && (!('activityHours' in data) || (
+            data.activityHours is list
+            && data.activityHours.size() <= 30
+            && (data.activityHours.size() == 0 || (data.activityHours[0] is number && data.activityHours[0] >= 0 && data.activityHours[0] <= 23))
+          ))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidDateKey(dateKey) && request.auth != null && request.auth.uid == userId;
+      allow list: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidDateKey(dateKey) && request.auth.uid == userId
+        && isValidDailyLog(request.resource.data, userId, dateKey)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.dateKey == resource.data.dateKey
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'entries', 'completedCount', 'totalGoals', 'percent', 'xpEarned',
+              'subtaskChecks', 'focusMinutes', 'note', 'blockerTags',
+              'urgeResistedCount', 'lowBatteryMode', 'topThreeIds', 'dailyQuestClaimed', 'activityHours',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Pods Collection & Member Summaries (Sibling Match Blocks)
+    // ---------------------------------------------------------
+    match /pods/{podId} {
+      function isValidPod(data, pid) {
+        return data.keys().hasAll([
+            'podId', 'name', 'inviteCode', 'ownerId', 'memberCount', 'currentStreak', 'bestStreak', 'totalDays', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'podId', 'name', 'inviteCode', 'ownerId', 'memberCount', 'currentStreak', 'bestStreak', 'totalDays',
+            'sprintTitle', 'sprintDays', 'sprintStartKey', 'sprintTargetPercent', 'sprintStake',
+            'createdAt', 'updatedAt'
+          ])
+          && data.podId == pid
+          && data.podId.size() >= 4 && data.podId.size() <= 32
+          && data.name is string && data.name.size() >= 1 && data.name.size() <= 48
+          && data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9\\-]+$')
+          && isValidId(data.ownerId)
+          && data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 2
+          && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000
+          && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000
+          && data.totalDays is number && data.totalDays >= 0 && data.totalDays <= 10000
+          && (!('sprintTitle' in data) || (data.sprintTitle is string && data.sprintTitle.size() >= 1 && data.sprintTitle.size() <= 48))
+          && (!('sprintDays' in data) || (data.sprintDays is number && data.sprintDays >= 1 && data.sprintDays <= 365))
+          && (!('sprintStartKey' in data) || isValidDateKey(data.sprintStartKey))
+          && (!('sprintTargetPercent' in data) || (data.sprintTargetPercent is number && data.sprintTargetPercent >= 1 && data.sprintTargetPercent <= 100))
+          && (!('sprintStake' in data) || (data.sprintStake is string && data.sprintStake.size() <= 48))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(podId) && isPodMember(podId);
+      allow list: if false;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(podId)
+        && isValidPod(request.resource.data, podId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource == null
+            && request.resource.data.ownerId == request.auth.uid
+            && request.resource.data.memberCount == 1
+            && request.resource.data.createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/pods/$(podId)/members/$(request.auth.uid))
+          )
+          || (
+            resource != null
+            && request.resource.data.podId == resource.data.podId
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.inviteCode == resource.data.inviteCode
+            && request.resource.data.createdAt == resource.data.createdAt
+            && (
+              // Action: Join Pod
+              (
+                !isPodMember(podId)
+                && resource.data.memberCount < 2
+                && request.resource.data.memberCount == resource.data.memberCount + 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+                && existsAfter(/databases/$(database)/documents/pods/$(podId)/members/$(request.auth.uid))
+              )
+              || (
+                isPodMember(podId)
+                && (
+                  // Action: Leave Pod
+                  (
+                    request.resource.data.memberCount == resource.data.memberCount - 1
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+                    && !existsAfter(/databases/$(database)/documents/pods/$(podId)/members/$(request.auth.uid))
+                  )
+                  // Action: Sync Pod Streak / Name / Shared Sprint Challenge
+                  || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                    'name', 'currentStreak', 'bestStreak', 'totalDays',
+                    'sprintTitle', 'sprintDays', 'sprintStartKey', 'sprintTargetPercent', 'sprintStake',
+                    'updatedAt'
+                  ])
+                )
+              )
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /pods/{podId}/members/{memberId} {
+      function isValidPodMemberSummary(data, mId) {
+        return data.keys().hasAll([
+            'uid', 'displayName', 'todayPercent', 'completedCount', 'totalGoals',
+            'currentStreak', 'highlights', 'lastDateKey', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'uid', 'displayName', 'todayPercent', 'completedCount', 'totalGoals',
+            'currentStreak', 'highlights', 'lastDateKey',
+            'nudgeMessage', 'nudgeFromName', 'nudgeAtMs',
+            'focusUntilMs', 'focusLabel',
+            'createdAt', 'updatedAt'
+          ])
+          && data.uid == mId
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+          && data.todayPercent is number && data.todayPercent >= 0 && data.todayPercent <= 100
+          && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 100
+          && data.totalGoals is number && data.totalGoals >= 0 && data.totalGoals <= 100
+          && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000
+          && data.highlights is list && data.highlights.size() <= 8
+          && (data.highlights.size() == 0 || (data.highlights[0] is string && data.highlights[0].size() <= 80))
+          && isValidDateKey(data.lastDateKey)
+          && (!('nudgeMessage' in data) || (data.nudgeMessage is string && data.nudgeMessage.size() <= 80))
+          && (!('nudgeFromName' in data) || (data.nudgeFromName is string && data.nudgeFromName.size() <= 40))
+          && (!('nudgeAtMs' in data) || (data.nudgeAtMs is number && data.nudgeAtMs >= 0))
+          && (!('focusUntilMs' in data) || (data.focusUntilMs is number && data.focusUntilMs >= 0))
+          && (!('focusLabel' in data) || (data.focusLabel is string && data.focusLabel.size() <= 48))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(podId) && isValidId(memberId) && (
+        (request.auth != null && request.auth.uid == memberId)
+        || isPodMember(podId)
+      );
+      allow list: if isValidId(podId) && isPodMember(podId);
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(podId) && isValidId(memberId)
+        && isValidPodMemberSummary(request.resource.data, memberId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource == null
+            && request.auth.uid == memberId
+            && request.resource.data.createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/pods/$(podId))
+          )
+          || (
+            resource != null
+            && isPodMember(podId)
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && (
+              // Tier 1: Owner updates their own progress summary and live co-focus state
+              (
+                request.auth.uid == memberId
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'displayName', 'todayPercent', 'completedCount', 'totalGoals',
+                  'currentStreak', 'highlights', 'lastDateKey',
+                  'focusUntilMs', 'focusLabel', 'updatedAt'
+                ])
+              )
+              // Tier 2: Fellow pod member sends an accountability nudge
+              || (
+                request.auth.uid != memberId
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'nudgeMessage', 'nudgeFromName', 'nudgeAtMs', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.uid == memberId && isPodMember(podId);
+    }
+
+    match /pods/{podId}/activities/{activityId} {
+      function isValidPodActivity(data) {
+        return data.keys().hasAll([
+            'authorId', 'authorName', 'kind', 'emoji', 'message', 'createdAtMs', 'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'authorId', 'authorName', 'kind', 'emoji', 'message', 'createdAtMs', 'createdAt'
+          ])
+          && data.authorId == request.auth.uid
+          && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+          && data.kind in ['goal', 'focus', 'cheer', 'nudge', 'challenge']
+          && data.emoji is string && data.emoji.size() <= 8
+          && data.message is string && data.message.size() >= 1 && data.message.size() <= 100
+          && data.createdAtMs is number && data.createdAtMs >= 0
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if isValidId(activityId) && isPodMember(podId);
+      allow list: if isPodMember(podId);
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(activityId)
+        && isPodMember(podId)
+        && isValidPodActivity(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isPodMember(podId)
+        && resource.data.authorId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Pod Invite Lookup (Direct Get Only, No List)
+    // ---------------------------------------------------------
+    match /podInvites/{inviteCode} {
+      function isValidPodInvite(data, code) {
+        return data.keys().hasAll(['inviteCode', 'podId', 'ownerId', 'ownerName', 'podName', 'createdAt'])
+          && data.keys().hasOnly(['inviteCode', 'podId', 'ownerId', 'ownerName', 'podName', 'createdAt'])
+          && data.inviteCode == code
+          && data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9\\-]+$')
+          && isValidId(data.podId) && data.podId.size() <= 32
+          && data.ownerId == request.auth.uid
+          && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40
+          && data.podName is string && data.podName.size() >= 1 && data.podName.size() <= 48
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if request.auth != null && inviteCode is string && inviteCode.size() >= 6 && inviteCode.size() <= 16;
+      allow list: if false;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidPodInvite(request.resource.data, inviteCode)
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/pods/$(request.resource.data.podId));
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Public Community Threads Platform (All App Users)
+    // ---------------------------------------------------------
+    match /communityPosts/{postId} {
+      function isValidCommunityPost(data) {
+        return data.keys().hasAll([
+            'authorId', 'authorName', 'authorLevel', 'authorStreak', 'topic',
+            'body', 'likeCount', 'replyCount', 'createdAtMs', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'authorId', 'authorName', 'authorLevel', 'authorStreak', 'topic',
+            'body', 'likeCount', 'replyCount', 'pollOptions', 'pollCounts', 'shareBadge',
+            'createdAtMs', 'createdAt', 'updatedAt'
+          ])
+          && isValidId(data.authorId)
+          && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+          && data.authorLevel is number && data.authorLevel >= 1 && data.authorLevel <= 999
+          && data.authorStreak is number && data.authorStreak >= 0 && data.authorStreak <= 10000
+          && data.topic in ['tips', 'focus', 'wins', 'chat']
+          && data.body is string && data.body.size() >= 1 && data.body.size() <= 360
+          && data.likeCount is number && data.likeCount >= 0 && data.likeCount <= 1000000
+          && data.replyCount is number && data.replyCount >= 0 && data.replyCount <= 100000
+          && (!('shareBadge' in data) || (data.shareBadge is string && data.shareBadge.size() <= 64))
+          && (!('pollOptions' in data) || (
+            data.pollOptions is list
+            && data.pollOptions.size() >= 2
+            && data.pollOptions.size() <= 4
+            && data.pollOptions[0] is string && data.pollOptions[0].size() >= 1 && data.pollOptions[0].size() <= 48
+            && data.pollOptions[1] is string && data.pollOptions[1].size() >= 1 && data.pollOptions[1].size() <= 48
+            && (data.pollOptions.size() < 3 || (data.pollOptions[2] is string && data.pollOptions[2].size() >= 1 && data.pollOptions[2].size() <= 48))
+            && (data.pollOptions.size() < 4 || (data.pollOptions[3] is string && data.pollOptions[3].size() >= 1 && data.pollOptions[3].size() <= 48))
+          ))
+          && (!('pollCounts' in data) || (
+            data.pollCounts is list
+            && 'pollOptions' in data
+            && data.pollCounts.size() == data.pollOptions.size()
+            && data.pollCounts[0] is number && data.pollCounts[0] >= 0 && data.pollCounts[0] <= 1000000
+            && data.pollCounts[1] is number && data.pollCounts[1] >= 0 && data.pollCounts[1] <= 1000000
+            && (data.pollCounts.size() < 3 || (data.pollCounts[2] is number && data.pollCounts[2] >= 0 && data.pollCounts[2] <= 1000000))
+            && (data.pollCounts.size() < 4 || (data.pollCounts[3] is number && data.pollCounts[3] >= 0 && data.pollCounts[3] <= 1000000))
+          ))
+          && data.createdAtMs is number && data.createdAtMs >= 0
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      function isZeroedInitialPoll(data) {
+        return !('pollCounts' in data) || (
+          data.pollCounts[0] == 0
+          && data.pollCounts[1] == 0
+          && (data.pollCounts.size() < 3 || data.pollCounts[2] == 0)
+          && (data.pollCounts.size() < 4 || data.pollCounts[3] == 0)
+        );
+      }
+
+      function isValidPollVoteIncrement(newCounts, oldCounts, optIdx) {
+        return newCounts.size() == oldCounts.size()
+          && (
+            (optIdx == 0 && newCounts[0] == oldCounts[0] + 1 && newCounts[1] == oldCounts[1]
+              && (oldCounts.size() < 3 || newCounts[2] == oldCounts[2])
+              && (oldCounts.size() < 4 || newCounts[3] == oldCounts[3]))
+            || (optIdx == 1 && newCounts[0] == oldCounts[0] && newCounts[1] == oldCounts[1] + 1
+              && (oldCounts.size() < 3 || newCounts[2] == oldCounts[2])
+              && (oldCounts.size() < 4 || newCounts[3] == oldCounts[3]))
+            || (optIdx == 2 && oldCounts.size() >= 3 && newCounts[0] == oldCounts[0] && newCounts[1] == oldCounts[1]
+              && newCounts[2] == oldCounts[2] + 1
+              && (oldCounts.size() < 4 || newCounts[3] == oldCounts[3]))
+            || (optIdx == 3 && oldCounts.size() >= 4 && newCounts[0] == oldCounts[0] && newCounts[1] == oldCounts[1]
+              && newCounts[2] == oldCounts[2] && newCounts[3] == oldCounts[3] + 1)
+          );
+      }
+
+      allow get: if request.auth != null && isValidId(postId);
+      allow list: if request.auth != null
+        && request.query.limit != null
+        && request.query.limit <= 50;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId)
+        && isValidCommunityPost(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource == null
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.likeCount == 0
+            && request.resource.data.replyCount == 0
+            && isZeroedInitialPoll(request.resource.data)
+            && request.resource.data.createdAt == request.time
+          )
+          || (
+            resource != null
+            && request.resource.data.authorId == resource.data.authorId
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.createdAtMs == resource.data.createdAtMs
+            && (
+              // Action: Author edits thread content or topic
+              (
+                request.auth.uid == resource.data.authorId
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'topic', 'updatedAt'])
+              )
+              // Action: Like (atomic like marker creation)
+              || (
+                !exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && request.resource.data.likeCount == resource.data.likeCount + 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+              )
+              // Action: Unlike (atomic like marker removal)
+              || (
+                exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && request.resource.data.likeCount == resource.data.likeCount - 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+              )
+              // Action: Reply added (counter increment)
+              || (
+                request.resource.data.replyCount == resource.data.replyCount + 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'updatedAt'])
+              )
+              // Action: Cast atomic single vote on poll
+              || (
+                'pollCounts' in resource.data
+                && !exists(/databases/$(database)/documents/communityPosts/$(postId)/pollVotes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/pollVotes/$(request.auth.uid))
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pollCounts', 'updatedAt'])
+                && isValidPollVoteIncrement(
+                  request.resource.data.pollCounts,
+                  resource.data.pollCounts,
+                  getAfter(/databases/$(database)/documents/communityPosts/$(postId)/pollVotes/$(request.auth.uid)).data.optionIndex
+                )
+              )
+            )
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && resource.data.authorId == request.auth.uid;
+    }
+
+    match /communityPosts/{postId}/likes/{userId} {
+      allow get: if request.auth != null && isValidId(postId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/communityPosts/$(postId))
+        && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && request.auth.uid == userId;
+    }
+
+    match /communityPosts/{postId}/pollVotes/{userId} {
+      allow get: if request.auth != null && isValidId(postId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/communityPosts/$(postId))
+        && request.resource.data.keys().hasAll(['uid', 'optionIndex', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'optionIndex', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.optionIndex is number
+        && request.resource.data.optionIndex >= 0
+        && request.resource.data.optionIndex <= 3
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /communityPosts/{postId}/replies/{replyId} {
+      function isValidCommunityReply(data, pId) {
+        return data.keys().hasAll([
+            'postId', 'authorId', 'authorName', 'authorLevel', 'authorStreak', 'body', 'createdAtMs', 'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'postId', 'authorId', 'authorName', 'authorLevel', 'authorStreak', 'body', 'createdAtMs', 'createdAt'
+          ])
+          && data.postId == pId
+          && data.authorId == request.auth.uid
+          && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+          && data.authorLevel is number && data.authorLevel >= 1 && data.authorLevel <= 999
+          && data.authorStreak is number && data.authorStreak >= 0 && data.authorStreak <= 10000
+          && data.body is string && data.body.size() >= 1 && data.body.size() <= 240
+          && data.createdAtMs is number && data.createdAtMs >= 0
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if request.auth != null && isValidId(postId) && isValidId(replyId)
+        && exists(/databases/$(database)/documents/communityPosts/$(postId));
+      allow list: if request.auth != null && isValidId(postId)
+        && exists(/databases/$(database)/documents/communityPosts/$(postId))
+        && request.query.limit != null
+        && request.query.limit <= 50;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && isValidId(replyId)
+        && exists(/databases/$(database)/documents/communityPosts/$(postId))
+        && isValidCommunityReply(request.resource.data, postId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(postId) && isValidId(replyId)
+        && resource.data.authorId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Community Moderation Reports (Write-Only by Reporter)
+    // ---------------------------------------------------------
+    match /communityReports/{reportId} {
+      function isValidCommunityReport(data) {
+        return data.keys().hasAll(['reporterId', 'targetType', 'targetId', 'postId', 'reason', 'createdAt'])
+          && data.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'postId', 'reason', 'createdAt'])
+          && data.reporterId == request.auth.uid
+          && data.targetType in ['post', 'reply']
+          && isValidId(data.targetId)
+          && isValidId(data.postId)
+          && data.reason in ['spam', 'harassment', 'off-topic', 'other']
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if request.auth != null && isValidId(reportId) && resource.data.reporterId == request.auth.uid;
+      allow list: if false;
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(reportId)
+        && isValidCommunityReport(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Live Public Co-Focus Rooms & Participants
+    // ---------------------------------------------------------
+    match /coFocusRooms/{roomId} {
+      function isValidCoFocusRoom(data, rId) {
+        return data.keys().hasAll([
+            'roomId', 'hostId', 'hostName', 'title', 'topic',
+            'durationMinutes', 'endsAtMs', 'participantCount', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'roomId', 'hostId', 'hostName', 'title', 'topic',
+            'durationMinutes', 'endsAtMs', 'participantCount', 'createdAt', 'updatedAt'
+          ])
+          && data.roomId == rId
+          && isValidId(data.hostId)
+          && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 48
+          && data.topic in ['deep-work', 'study', 'build', 'reading']
+          && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 120
+          && data.endsAtMs is number && data.endsAtMs >= 0
+          && data.participantCount is number && data.participantCount >= 0 && data.participantCount <= 500
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if request.auth != null && isValidId(roomId);
+      allow list: if request.auth != null
+        && request.query.limit != null
+        && request.query.limit <= 30;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(roomId)
+        && isValidCoFocusRoom(request.resource.data, roomId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource == null
+            && request.resource.data.hostId == request.auth.uid
+            && request.resource.data.participantCount == 1
+            && request.resource.data.createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/coFocusRooms/$(roomId)/participants/$(request.auth.uid))
+          )
+          || (
+            resource != null
+            && request.resource.data.roomId == resource.data.roomId
+            && request.resource.data.hostId == resource.data.hostId
+            && request.resource.data.createdAt == resource.data.createdAt
+            && (
+              // Action: Join room
+              (
+                !exists(/databases/$(database)/documents/coFocusRooms/$(roomId)/participants/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/coFocusRooms/$(roomId)/participants/$(request.auth.uid))
+                && request.resource.data.participantCount == resource.data.participantCount + 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount', 'updatedAt'])
+              )
+              // Action: Leave room
+              || (
+                exists(/databases/$(database)/documents/coFocusRooms/$(roomId)/participants/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/coFocusRooms/$(roomId)/participants/$(request.auth.uid))
+                && request.resource.data.participantCount == resource.data.participantCount - 1
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount', 'updatedAt'])
+              )
+              // Action: Host restarts or edits sprint room
+              || (
+                request.auth.uid == resource.data.hostId
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'title', 'topic', 'durationMinutes', 'endsAtMs', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(roomId) && resource.data.hostId == request.auth.uid;
+    }
+
+    match /coFocusRooms/{roomId}/participants/{userId} {
+      function isValidCoFocusParticipant(data, uId) {
+        return data.keys().hasAll(['uid', 'displayName', 'goalLabel', 'joinedAtMs', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['uid', 'displayName', 'goalLabel', 'joinedAtMs', 'createdAt', 'updatedAt'])
+          && data.uid == uId
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+          && data.goalLabel is string && data.goalLabel.size() <= 48
+          && data.joinedAtMs is number && data.joinedAtMs >= 0
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if request.auth != null && isValidId(roomId) && isValidId(userId)
+        && exists(/databases/$(database)/documents/coFocusRooms/$(roomId));
+      allow list: if request.auth != null && isValidId(roomId)
+        && exists(/databases/$(database)/documents/coFocusRooms/$(roomId))
+        && request.query.limit != null
+        && request.query.limit <= 50;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(roomId) && isValidId(userId)
+        && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/coFocusRooms/$(roomId))
+        && isValidCoFocusParticipant(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'goalLabel', 'joinedAtMs', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(roomId) && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // ---------------------------------------------------------
+    // Global Weekly Leagues Standings (Zero PII)
+    // ---------------------------------------------------------
+    match /globalStandings/{userId} {
+      function isValidGlobalStanding(data, uId) {
+        return data.keys().hasAll([
+            'uid', 'displayName', 'xp', 'level', 'weeklyXp', 'weeklyFocusMinutes',
+            'currentStreak', 'weekKey', 'leagueTier', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'uid', 'displayName', 'xp', 'level', 'weeklyXp', 'weeklyFocusMinutes',
+            'currentStreak', 'weekKey', 'leagueTier', 'createdAt', 'updatedAt'
+          ])
+          && data.uid == uId
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+          && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+          && data.level is number && data.level >= 1 && data.level <= 999
+          && data.weeklyXp is number && data.weeklyXp >= 0 && data.weeklyXp <= 1000000
+          && data.weeklyFocusMinutes is number && data.weeklyFocusMinutes >= 0 && data.weeklyFocusMinutes <= 10080
+          && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000
+          && data.weekKey is string && data.weekKey.size() == 8 && data.weekKey.matches('^[0-9]{4}-W[0-9]{2}$')
+          && data.leagueTier in ['bronze', 'silver', 'gold', 'platinum', 'obsidian']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if request.auth != null && isValidId(userId);
+      allow list: if request.auth != null
+        && request.query.limit != null
+        && request.query.limit <= 50;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(userId) && request.auth.uid == userId
+        && isValidGlobalStanding(request.resource.data, userId)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource == null && request.resource.data.createdAt == request.time)
+          || (
+            resource != null
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'xp', 'level', 'weeklyXp', 'weeklyFocusMinutes',
+              'currentStreak', 'weekKey', 'leagueTier', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && isValidId(userId) && request.auth.uid == userId;
+    }
+  }
+}

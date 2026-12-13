@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix PodSync",
+  "description": "Gamified habit tracker for Android and Web with customizable daily goals, streak milestones, and shared pod progress insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

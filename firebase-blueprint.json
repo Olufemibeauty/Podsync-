@@ -1,0 +1,1028 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe gamified habit profile for a PodSync user (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ringPalette": {
+          "type": "string",
+          "enum": ["emerald-cyan", "emerald-berry", "cobalt-amber", "violet-coral"]
+        },
+        "podId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "xp": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "bestStreak": {
+          "type": "number"
+        },
+        "totalDays": {
+          "type": "number"
+        },
+        "unlockedBadges": {
+          "type": "array"
+        },
+        "streakFreezes": {
+          "type": "number"
+        },
+        "frozenDateKeys": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "ringPalette",
+        "podId",
+        "xp",
+        "level",
+        "currentStreak",
+        "bestStreak",
+        "totalDays",
+        "unlockedBadges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Owner-only PII, notification settings, and distraction lock schedule.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "reminderTime": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "lockedDistractions": {
+          "type": "array"
+        },
+        "strictLockEnabled": {
+          "type": "boolean"
+        },
+        "lockScheduleEnabled": {
+          "type": "boolean"
+        },
+        "lockWindowStart": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "lockWindowEnd": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "brainDumpItems": {
+          "type": "array"
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "proTrialEndsAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "notificationsEnabled",
+        "reminderTime",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HabitGoal": {
+      "title": "HabitGoal",
+      "description": "Productivity goal with countdown timer, daily deadline, subtasks, and priority lock flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "icon": {
+          "type": "string",
+          "enum": [
+            "moon",
+            "footprints",
+            "leaf",
+            "book",
+            "droplet",
+            "dumbbell",
+            "heart",
+            "sun",
+            "zap",
+            "target",
+            "star",
+            "clock",
+            "shield"
+          ]
+        },
+        "vizType": {
+          "type": "string",
+          "enum": ["segments", "donut", "dots", "bars"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "target": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "startDateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "deadlineDateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dailyDeadlineTime": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "isImportant": {
+          "type": "boolean"
+        },
+        "subtasks": {
+          "type": "array"
+        },
+        "stackAfterHabitId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "timeOfDay": {
+          "type": "string",
+          "enum": ["morning", "afternoon", "evening", "anytime"]
+        },
+        "restDays": {
+          "type": "array"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "icon",
+        "vizType",
+        "unit",
+        "target",
+        "step",
+        "sortOrder",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily habit completion log, subtask checks, focus minutes, and reflection notes keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "entries": {
+          "type": "object"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "totalGoals": {
+          "type": "number"
+        },
+        "percent": {
+          "type": "number"
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "subtaskChecks": {
+          "type": "array"
+        },
+        "focusMinutes": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "blockerTags": {
+          "type": "array"
+        },
+        "urgeResistedCount": {
+          "type": "number"
+        },
+        "lowBatteryMode": {
+          "type": "boolean"
+        },
+        "topThreeIds": {
+          "type": "array"
+        },
+        "dailyQuestClaimed": {
+          "type": "boolean"
+        },
+        "activityHours": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "entries",
+        "completedCount",
+        "totalGoals",
+        "percent",
+        "xpEarned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Pod": {
+      "title": "Pod",
+      "description": "Shared accountability pod for habit partners and shared sprints.",
+      "type": "object",
+      "properties": {
+        "podId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "bestStreak": {
+          "type": "number"
+        },
+        "totalDays": {
+          "type": "number"
+        },
+        "sprintTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "sprintDays": {
+          "type": "number"
+        },
+        "sprintStartKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "sprintTargetPercent": {
+          "type": "number"
+        },
+        "sprintStake": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "podId",
+        "name",
+        "inviteCode",
+        "ownerId",
+        "memberCount",
+        "currentStreak",
+        "bestStreak",
+        "totalDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PodMemberSummary": {
+      "title": "PodMemberSummary",
+      "description": "Synced daily progress summary and accountability nudges for a pod member.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "todayPercent": {
+          "type": "number"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "totalGoals": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "lastDateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "nudgeMessage": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nudgeFromName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "nudgeAtMs": {
+          "type": "number"
+        },
+        "focusUntilMs": {
+          "type": "number"
+        },
+        "focusLabel": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "todayPercent",
+        "completedCount",
+        "totalGoals",
+        "currentStreak",
+        "highlights",
+        "lastDateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PodInvite": {
+      "title": "PodInvite",
+      "description": "Direct-lookup invite code mapping to a podId.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "podId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "podName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteCode", "podId", "ownerId", "ownerName", "podName", "createdAt"]
+    },
+    "PodActivity": {
+      "title": "PodActivity",
+      "description": "Live activity, reaction, cheer, or nudge posted inside a shared pod.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["goal", "focus", "cheer", "nudge", "challenge"]
+        },
+        "emoji": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "kind",
+        "emoji",
+        "message",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public Threads-style community post shared by any app user (tips, focus, wins, chat).",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "authorLevel": {
+          "type": "number"
+        },
+        "authorStreak": {
+          "type": "number"
+        },
+        "topic": {
+          "type": "string",
+          "enum": ["tips", "focus", "wins", "chat"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 360
+        },
+        "likeCount": {
+          "type": "number"
+        },
+        "replyCount": {
+          "type": "number"
+        },
+        "pollOptions": {
+          "type": "array"
+        },
+        "pollCounts": {
+          "type": "array"
+        },
+        "shareBadge": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "authorLevel",
+        "authorStreak",
+        "topic",
+        "body",
+        "likeCount",
+        "replyCount",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPostLike": {
+      "title": "CommunityPostLike",
+      "description": "Per-user like marker doc for atomic likeCount updates on CommunityPost.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "CommunityReply": {
+      "title": "CommunityReply",
+      "description": "Threaded reply on a public CommunityPost.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "authorLevel": {
+          "type": "number"
+        },
+        "authorStreak": {
+          "type": "number"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "postId",
+        "authorId",
+        "authorName",
+        "authorLevel",
+        "authorStreak",
+        "body",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "CommunityPollVote": {
+      "title": "CommunityPollVote",
+      "description": "Per-user vote marker for atomic pollCounts increment on a CommunityPost.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "optionIndex": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "optionIndex", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Moderation report submitted by a user against a CommunityPost or CommunityReply.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["post", "reply"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["spam", "harassment", "off-topic", "other"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reporterId", "targetType", "targetId", "postId", "reason", "createdAt"]
+    },
+    "CoFocusRoom": {
+      "title": "CoFocusRoom",
+      "description": "Live public co-focus sprint room where community members work together.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "topic": {
+          "type": "string",
+          "enum": ["deep-work", "study", "build", "reading"]
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "endsAtMs": {
+          "type": "number"
+        },
+        "participantCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "hostId",
+        "hostName",
+        "title",
+        "topic",
+        "durationMinutes",
+        "endsAtMs",
+        "participantCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoFocusParticipant": {
+      "title": "CoFocusParticipant",
+      "description": "Active member presence inside a live CoFocusRoom.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "goalLabel": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "joinedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "goalLabel", "joinedAtMs", "createdAt", "updatedAt"]
+    },
+    "GlobalStanding": {
+      "title": "GlobalStanding",
+      "description": "Public-safe weekly league standing for global leaderboard rankings (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "xp": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "weeklyXp": {
+          "type": "number"
+        },
+        "weeklyFocusMinutes": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$"
+        },
+        "leagueTier": {
+          "type": "string",
+          "enum": ["bronze", "silver", "gold", "platinum", "obsidian"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "xp",
+        "level",
+        "weeklyXp",
+        "weeklyFocusMinutes",
+        "currentStreak",
+        "weekKey",
+        "leagueTier",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile and gamification metrics."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only private info (email, notification settings, and distraction lock schedule)."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitGoal" },
+      "description": "User customizable daily habit goals and subtasks."
+    },
+    "/users/{userId}/logs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "User daily habit completion logs, focus minutes, and reflection notes."
+    },
+    "/pods/{podId}": {
+      "schema": { "$ref": "#/entities/Pod" },
+      "description": "Shared habit accountability pods and shared sprint challenges."
+    },
+    "/pods/{podId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/PodMemberSummary" },
+      "description": "Member progress summaries and accountability nudges within a pod."
+    },
+    "/pods/{podId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/PodActivity" },
+      "description": "Live partner activity feed, reactions, and nudge history inside a pod."
+    },
+    "/podInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/PodInvite" },
+      "description": "Direct-get invite lookup table for joining pods."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Public Threads-style feed connecting all users to share tips, focus wins, polls, and chat."
+    },
+    "/communityPosts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityPostLike" },
+      "description": "User like markers for atomic likeCount synchronization."
+    },
+    "/communityPosts/{postId}/pollVotes/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityPollVote" },
+      "description": "Single-vote markers for atomic pollCounts updates."
+    },
+    "/communityPosts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/CommunityReply" },
+      "description": "Threaded replies under public CommunityPost items."
+    },
+    "/communityReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CommunityReport" },
+      "description": "User-submitted moderation reports for community posts and replies."
+    },
+    "/coFocusRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/CoFocusRoom" },
+      "description": "Live public co-focus sprint rooms."
+    },
+    "/coFocusRooms/{roomId}/participants/{userId}": {
+      "schema": { "$ref": "#/entities/CoFocusParticipant" },
+      "description": "Active participants inside a live co-focus room."
+    },
+    "/globalStandings/{userId}": {
+      "schema": { "$ref": "#/entities/GlobalStanding" },
+      "description": "Public-safe weekly XP and focus-minute standings for global leagues."
+    }
+  }
+}
